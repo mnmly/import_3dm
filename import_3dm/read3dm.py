@@ -94,7 +94,11 @@ def read_3dm(
 
     try:
         model = r3d.File3dm.Read(filepath)
-    except:
+    except Exception:
+        pass
+
+    # Read returns None for files that are missing or can't be read
+    if model is None:
         print("Failed to import .3dm model: {}".format(filepath))
         return {'CANCELLED'}
 

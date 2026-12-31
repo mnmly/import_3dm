@@ -36,12 +36,14 @@ bl_info = {
 # with extentions bl_info is deleted, we keep a copy of the version
 bl_info_version = bl_info["version"][:]
 
+import os
+
 import bpy
 # ImportHelper is a helper class, defines filename and
 # invoke() function which calls the file selector.
 from bpy_extras.io_utils import ImportHelper, poll_file_object_drop
-from bpy.props import FloatProperty, StringProperty, BoolProperty, EnumProperty, IntProperty
-from bpy.types import Operator
+from bpy.props import CollectionProperty, FloatProperty, StringProperty, BoolProperty, EnumProperty, IntProperty
+from bpy.types import Operator, OperatorFileListElement
 
 from typing import Any, Dict
 
@@ -61,6 +63,17 @@ class Import3dm(Operator, ImportHelper):
         default="*.3dm",
         options={'HIDDEN'},
         maxlen=1024,  # Max internal buffer length, longer would be clamped.
+    ) # type: ignore
+
+    # Set by the file browser and by drag and drop, to import multiple files.
+    files: CollectionProperty(
+        type=OperatorFileListElement,
+        options={'HIDDEN', 'SKIP_SAVE'},
+    ) # type: ignore
+
+    directory: StringProperty(
+        subtype='DIR_PATH',
+        options={'HIDDEN', 'SKIP_SAVE'},
     ) # type: ignore
 
     # List of operator properties, the attributes will be assigned
@@ -226,9 +239,24 @@ class Import3dm(Operator, ImportHelper):
         return context.mode == "OBJECT"
 
     def execute(self, context : bpy.types.Context):
-        options = self.as_keywords()
-        # Single file import
-        return read_3dm(context, self.filepath, options)
+        options = self.as_keywords(ignore=("filter_glob", "files", "directory"))
+
+        # files is set when picking or dropping files, scripts may pass just filepath
+        filepaths = [os.path.join(self.directory, f.name) for f in self.files if f.name]
+        if not filepaths:
+            filepaths = [self.filepath]
+
+        failed = []
+        for filepath in filepaths:
+            # each import gets its own copy, as read_3dm adds file specific data
+            if 'FINISHED' not in read_3dm(context, filepath, dict(options)):
+                failed.append(os.path.basename(filepath))
+
+        if failed:
+            self.report({'WARNING'}, "Failed to import: {}".format(", ".join(failed)))
+
+        # finish if anything was imported, so that it can be undone
+        return {'CANCELLED'} if len(failed) == len(filepaths) else {'FINISHED'}
 
     def draw(self, _ : bpy.types.Context):
         layout = self.layout
@@ -294,7 +322,6 @@ class Import3dm(Operator, ImportHelper):
         col.prop(self, "merge_distance")
     
     def invoke(self, context, event):
-        self.files = []
         return ImportHelper.invoke_popup(self, context)
 
 

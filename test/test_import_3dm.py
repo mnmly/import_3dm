@@ -1,4 +1,6 @@
 #!python3
+import os
+
 import pytest
 
 import bpy
@@ -46,3 +48,33 @@ def test_each_file_gets_its_own_layers_collection():
     # importing the same file again reuses its collection
     assert get_or_create_child_collection(bpy.context, file_a, "Layers") == layers_a
     assert get_or_create_child_collection(bpy.context, file_b, "Layers") == layers_b
+
+
+def test_import_multiple_files():
+    directory = os.path.abspath("units")
+    names = ["boxes_in_cm", "boxes_in_ft"]
+    for name in names:
+        if name in bpy.data.collections:
+            bpy.data.collections.remove(bpy.data.collections[name])
+
+    result = bpy.ops.import_3dm.some_data(
+        directory=directory,
+        files=[{"name": name + ".3dm"} for name in names],
+    )
+
+    assert result == {'FINISHED'}
+    for name in names:
+        assert name in bpy.context.scene.collection.children
+
+
+def test_unreadable_file_does_not_stop_the_others():
+    if "boxes_in_in" in bpy.data.collections:
+        bpy.data.collections.remove(bpy.data.collections["boxes_in_in"])
+
+    result = bpy.ops.import_3dm.some_data(
+        directory=os.path.abspath("units"),
+        files=[{"name": "missing.3dm"}, {"name": "boxes_in_in.3dm"}],
+    )
+
+    assert result == {'FINISHED'}
+    assert "boxes_in_in" in bpy.context.scene.collection.children
