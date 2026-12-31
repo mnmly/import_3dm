@@ -20,7 +20,28 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
+import re
+
 from . import utils
+
+LAYERS_COLLECTION_NAME = "Layers"
+
+
+def get_or_create_layers_collection(context, toplayer):
+    """
+    Get the collection holding the Rhino layers of the file that toplayer
+    represents, creating it if that file has not been imported before.
+
+    Only children of toplayer are considered, so that each imported file has
+    its own. Collection names are unique within a .blend, hence Blender may
+    have added a numeric suffix (Layers.001).
+    """
+    for child in toplayer.children:
+        if re.fullmatch(LAYERS_COLLECTION_NAME + r"(\.\d+)?", child.name):
+            return child
+    layer_col = context.blend_data.collections.new(name=LAYERS_COLLECTION_NAME)
+    toplayer.children.link(layer_col)
+    return layer_col
 
 
 def handle_layers(context, model, toplayer, layerids, materials, update, import_hidden=False, layers_as_empties=False):
@@ -30,17 +51,8 @@ def handle_layers(context, model, toplayer, layerids, materials, update, import_
     Update materials dictionary with materials created
     for layer color.
     """
-    #setup main container to hold all layer collections
-    layer_col_id="Layers"
-    if not layer_col_id in context.blend_data.collections:
-            layer_col = context.blend_data.collections.new(name=layer_col_id)
-            try:
-                toplayer.children.link(layer_col)
-            except Exception:
-                pass
-    else:
-        #If "Layers" collection is in place, we assume the plugin had imported 3dm before
-        layer_col = context.blend_data.collections[layer_col_id]
+    # set up main container to hold all layer collections
+    layer_col = get_or_create_layers_collection(context, toplayer)
 
     # build lookup table for LayerTable index
     # from GUID, create collection for each
