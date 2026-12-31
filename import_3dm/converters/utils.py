@@ -27,6 +27,7 @@ import uuid
 import rhino3dm as r3d
 from mathutils import Matrix
 
+import re
 from typing import Any, Dict
 
 def tag_data(
@@ -152,6 +153,34 @@ def get_or_create_iddata(
             dct[strguid] = theitem
         tag_data(theitem, tag_dict)
     return theitem
+
+def find_collection(collections, name : str):
+    """
+    Find a collection by name in the given collections, or None.
+
+    Collection names are unique within a .blend, so Blender may have added a
+    numeric suffix (Layers.001). Pass only collections that belong to the file
+    being imported, so that files don't end up in each other's collections.
+    """
+    for col in collections:
+        if re.fullmatch(re.escape(name) + r"(\.\d+)?", col.name):
+            return col
+    return None
+
+def get_or_create_child_collection(
+        context : bpy.types.Context,
+        parent  : bpy.types.Collection,
+        name    : str
+    )   -> bpy.types.Collection:
+    """
+    Get the direct child collection of parent with given name, creating it
+    if there is none.
+    """
+    col = find_collection(parent.children, name)
+    if col is None:
+        col = context.blend_data.collections.new(name=name)
+        parent.children.link(col)
+    return col
 
 def matrix_from_xform(xform : r3d.Transform):
      m = Matrix(

@@ -45,11 +45,12 @@ def handle_instance_definitions(context, model, toplayer, layername):
 
     #
 
-    if not layername in context.blend_data.collections:
-            instance_col = context.blend_data.collections.new(name=layername)
-            instance_col.hide_render = True
-            instance_col.hide_viewport = True
-            toplayer.children.link(instance_col)
+    instance_col = utils.find_collection(toplayer.children, layername)
+    if instance_col is None:
+        instance_col = context.blend_data.collections.new(name=layername)
+        instance_col.hide_render = True
+        instance_col.hide_viewport = True
+        toplayer.children.link(instance_col)
 
     for idef in model.InstanceDefinitions:
         tags = utils.create_tag_dict(idef.Id, idef.Name, None, None, True)

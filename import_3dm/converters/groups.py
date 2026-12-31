@@ -28,40 +28,26 @@ def handle_groups(context,attr,toplayer, import_nested_groups):
         group_prefix = "Group_"
         group_col_id = "Groups"
 
-        #if theres still no main collection to hold all groups, create one and link it to toplayer
-        if not group_col_id in context.blend_data.collections:
-                gcol = context.blend_data.collections.new(name=group_col_id)
-                toplayer.children.link(gcol)
-
+        #main collection to hold all groups of this file
+        gcol = utils.get_or_create_child_collection(context, toplayer, group_col_id)
 
         #loop through the group ids that the object belongs to, build a hierarchy and link the object to the lowest one
-        for index, gid in enumerate(group_list):
-            #build child group id and check if it exists, if it doesnt, add a new collection, if it does, use the existing one
+        #start at the outermost group, so that a parent is always in place before its children
+        pcol = gcol
+        for index, gid in reversed(list(enumerate(group_list))):
+            #group ids are only unique within a file, so only look for existing groups below this file's main collection
             child_id = group_prefix + str(gid)
-
-            if not child_id in context.blend_data.collections:
+            ccol = utils.find_collection(gcol.children_recursive, child_id)
+            if ccol is None:
                 ccol = context.blend_data.collections.new(name=child_id)
-            else:
-                ccol = context.blend_data.collections[child_id]
-
-            #same as before, if there is a parent group, use it. if not, or if nesting is disable default to main group collection
-            try:
-                parent_id = group_prefix + str(group_list[index+1])
-            except Exception:
-                parent_id = None
-
-            if parent_id==None or not import_nested_groups:
-                parent_id = group_col_id
-
-            if not parent_id in context.blend_data.collections:
-                pcol = context.blend_data.collections.new(name=parent_id)
-            else:
-                pcol = context.blend_data.collections[parent_id]
-
 
             #if child group is not yet linked to its parent, do so
-            if not child_id in pcol.children:
+            if not ccol.name in pcol.children:
                 pcol.children.link(ccol)
+
+            #with nesting the next group goes into this one, otherwise all go into the main group collection
+            if import_nested_groups:
+                pcol = ccol
 
             #get the last create blender object by its id
             last_obj=None

@@ -31,18 +31,18 @@ def test_create_article(filepath):
 
 
 def test_each_file_gets_its_own_layers_collection():
-    from import_3dm.converters.layers import get_or_create_layers_collection
+    from import_3dm.converters.utils import get_or_create_child_collection
 
     file_a = bpy.data.collections.new("file_a")
     file_b = bpy.data.collections.new("file_b")
 
-    layers_a = get_or_create_layers_collection(bpy.context, file_a)
-    layers_b = get_or_create_layers_collection(bpy.context, file_b)
+    layers_a = get_or_create_child_collection(bpy.context, file_a, "Layers")
+    layers_b = get_or_create_child_collection(bpy.context, file_b, "Layers")
 
     assert layers_a != layers_b
     assert file_a.children[:] == [layers_a]
     assert file_b.children[:] == [layers_b]
 
     # importing the same file again reuses its collection
-    assert get_or_create_layers_collection(bpy.context, file_a) == layers_a
-    assert get_or_create_layers_collection(bpy.context, file_b) == layers_b
+    assert get_or_create_child_collection(bpy.context, file_a, "Layers") == layers_a
+    assert get_or_create_child_collection(bpy.context, file_b, "Layers") == layers_b

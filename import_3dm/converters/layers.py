@@ -20,28 +20,7 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-import re
-
 from . import utils
-
-LAYERS_COLLECTION_NAME = "Layers"
-
-
-def get_or_create_layers_collection(context, toplayer):
-    """
-    Get the collection holding the Rhino layers of the file that toplayer
-    represents, creating it if that file has not been imported before.
-
-    Only children of toplayer are considered, so that each imported file has
-    its own. Collection names are unique within a .blend, hence Blender may
-    have added a numeric suffix (Layers.001).
-    """
-    for child in toplayer.children:
-        if re.fullmatch(LAYERS_COLLECTION_NAME + r"(\.\d+)?", child.name):
-            return child
-    layer_col = context.blend_data.collections.new(name=LAYERS_COLLECTION_NAME)
-    toplayer.children.link(layer_col)
-    return layer_col
 
 
 def handle_layers(context, model, toplayer, layerids, materials, update, import_hidden=False, layers_as_empties=False):
@@ -52,7 +31,7 @@ def handle_layers(context, model, toplayer, layerids, materials, update, import_
     for layer color.
     """
     # set up main container to hold all layer collections
-    layer_col = get_or_create_layers_collection(context, toplayer)
+    layer_col = utils.get_or_create_child_collection(context, toplayer, "Layers")
 
     # build lookup table for LayerTable index
     # from GUID, create collection for each
